@@ -1,0 +1,1 @@
+Trigger GitHub Actions build for the BTC/USD Android widget.
