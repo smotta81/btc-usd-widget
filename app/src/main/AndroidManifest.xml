@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:allowBackup="true" android:label="BTC/USD Widget" android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <receiver android:name=".BitcoinWidgetProvider" android:exported="true" android:label="Bitcoin BTC/USD">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bitcoin_widget_info" />
+        </receiver>
+    </application>
+</manifest>
