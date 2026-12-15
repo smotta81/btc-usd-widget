@@ -1,0 +1,4 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="150dp" android:minHeight="76dp" android:targetCellWidth="2" android:targetCellHeight="1"
+    android:updatePeriodMillis="0" android:initialLayout="@layout/widget_bitcoin" android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" android:description="Cotação do Bitcoin em dólares e variação de 24 horas" />
