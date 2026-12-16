@@ -60,7 +60,6 @@ class BitcoinUpdateWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
             }
             update(widgetId, price, change, name, symbol, currency, System.currentTimeMillis())
             checkAlarm(widgetId, price, symbol, currency)
-            BitcoinWidgetProvider.scheduleNext(applicationContext, widgetId)
             Result.success()
         } catch (e: Exception) {
             showError(widgetId)
