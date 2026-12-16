@@ -19,6 +19,7 @@ class AlarmSettingsActivity : Activity() {
         const val PREFS = "btc_price_alarm_prefs"
         const val KEY_ACTIVE = "active"
         const val KEY_TARGET = "target"
+        const val KEY_LAST_PRICE = "last_price"
         const val KEY_CONDITION = "condition"
         const val EQUAL = "equal"
         const val ABOVE = "above"
