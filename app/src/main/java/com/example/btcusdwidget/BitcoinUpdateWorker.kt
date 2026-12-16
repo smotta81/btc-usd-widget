@@ -1,8 +1,14 @@
 package com.example.btcusdwidget
 
-import android.appwidget.AppWidgetManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import android.appwidget.AppWidgetManager
 import android.widget.RemoteViews
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -24,7 +30,9 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         connection.disconnect()
         val bitcoin = JSONObject(body).getJSONObject("bitcoin")
-        updateWidgets(bitcoin.getDouble("usd"), bitcoin.optDouble("usd_24h_change", Double.NaN))
+        val price = bitcoin.getDouble("usd")
+        updateWidgets(price, bitcoin.optDouble("usd_24h_change", Double.NaN))
+        checkPriceAlarm(price)
         Result.success()
     } catch (_: Exception) {
         showErrorIfNeeded()
@@ -41,13 +49,57 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             views.setTextViewText(R.id.change_text, "Variação 24h indisponível")
             views.setTextColor(R.id.change_text, 0xFF9CA3AF.toInt())
         } else {
-            val positive = change >= 0
-            val sign = if (positive) "+" else ""
-            views.setTextViewText(R.id.change_text, "$sign${String.format(Locale.US, "%.2f", change)}% nas últimas 24h")
-            views.setTextColor(R.id.change_text, if (positive) 0xFF22C55E.toInt() else 0xFFEF4444.toInt())
+            val sign = if (change >= 0) "+" else ""
+            views.setTextViewText(R.id.change_text, "$sign${String.format(Locale.US, "%.2f", change)}% 24h")
+            views.setTextColor(R.id.change_text, if (change >= 0) 0xFF22C55E.toInt() else 0xFFEF4444.toInt())
         }
         views.setTextViewText(R.id.updated_label, "BTC/USD")
+        BitcoinWidgetProvider.attachAlarmButton(applicationContext, views)
         ids.forEach { manager.updateAppWidget(it, views) }
+    }
+
+    private fun checkPriceAlarm(price: Double) {
+        val prefs = applicationContext.getSharedPreferences(AlarmSettingsActivity.PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(AlarmSettingsActivity.KEY_ACTIVE, false)) return
+        val target = prefs.getFloat(AlarmSettingsActivity.KEY_TARGET, 0f).toDouble()
+        val condition = prefs.getString(AlarmSettingsActivity.KEY_CONDITION, AlarmSettingsActivity.EQUAL) ?: AlarmSettingsActivity.EQUAL
+        val hit = when (condition) {
+            AlarmSettingsActivity.ABOVE -> price > target
+            AlarmSettingsActivity.BELOW -> price < target
+            else -> String.format(Locale.US, "%.2f", price) == String.format(Locale.US, "%.2f", target)
+        }
+        if (hit) {
+            sendAlarmNotification(price, target, condition)
+            prefs.edit().putBoolean(AlarmSettingsActivity.KEY_ACTIVE, false).apply()
+        }
+    }
+
+    private fun sendAlarmNotification(price: Double, target: Double, condition: String) {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "btc_price_alarm"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(channelId, "Alertas de preço BTC", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val openIntent = PendingIntent.getActivity(
+            applicationContext, 4103, Intent(applicationContext, AlarmSettingsActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val conditionText = when (condition) {
+            AlarmSettingsActivity.ABOVE -> "superou"
+            AlarmSettingsActivity.BELOW -> "caiu abaixo de"
+            else -> "atingiu"
+        }
+        val format = NumberFormat.getCurrencyInstance(Locale.US).apply { maximumFractionDigits = 2 }
+        val notification = NotificationCompat.Builder(applicationContext, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Alerta de preço do Bitcoin")
+            .setContentText("BTC ${conditionText} ${format.format(target)}. Cotação: ${format.format(price)}")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("BTC ${conditionText} ${format.format(target)}. Cotação atual: ${format.format(price)}"))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent)
+            .build()
+        manager.notify(4104, notification)
     }
 
     private fun showErrorIfNeeded() {
@@ -58,6 +110,7 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         views.setTextViewText(R.id.price_text, "Sem conexão")
         views.setTextViewText(R.id.change_text, "Tentaremos novamente")
         views.setTextColor(R.id.change_text, 0xFF9CA3AF.toInt())
+        BitcoinWidgetProvider.attachAlarmButton(applicationContext, views)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
 }
