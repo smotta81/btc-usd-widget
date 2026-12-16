@@ -61,7 +61,7 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
     private fun checkPriceAlarm(price: Double) {
         val prefs = applicationContext.getSharedPreferences(AlarmSettingsActivity.PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(AlarmSettingsActivity.KEY_ACTIVE, false)) return
-        val target = prefs.getFloat(AlarmSettingsActivity.KEY_TARGET, 0f).toDouble()
+        val target = prefs.getString(AlarmSettingsActivity.KEY_TARGET, null)?.toDoubleOrNull() ?: return
         val condition = prefs.getString(AlarmSettingsActivity.KEY_CONDITION, AlarmSettingsActivity.EQUAL) ?: AlarmSettingsActivity.EQUAL
         val hit = when (condition) {
             AlarmSettingsActivity.ABOVE -> price > target
@@ -69,8 +69,12 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
             else -> String.format(Locale.US, "%.2f", price) == String.format(Locale.US, "%.2f", target)
         }
         if (hit) {
-            sendAlarmNotification(price, target, condition)
-            prefs.edit().putBoolean(AlarmSettingsActivity.KEY_ACTIVE, false).apply()
+            try {
+                sendAlarmNotification(price, target, condition)
+                prefs.edit().putBoolean(AlarmSettingsActivity.KEY_ACTIVE, false).apply()
+            } catch (_: SecurityException) {
+                // Notification permission may have been denied; keep the alarm active.
+            }
         }
     }
 
