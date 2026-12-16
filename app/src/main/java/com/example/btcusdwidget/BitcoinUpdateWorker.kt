@@ -33,6 +33,7 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         val price = bitcoin.getDouble("usd")
         updateWidgets(price, bitcoin.optDouble("usd_24h_change", Double.NaN))
         checkPriceAlarm(price)
+        BitcoinWidgetProvider.scheduleNext(applicationContext)
         Result.success()
     } catch (_: Exception) {
         showErrorIfNeeded()
@@ -46,15 +47,17 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         val currency = NumberFormat.getCurrencyInstance(Locale.US).apply { maximumFractionDigits = 2 }
         views.setTextViewText(R.id.price_text, currency.format(price))
         if (change.isNaN()) {
-            views.setTextViewText(R.id.change_text, "Variação 24h indisponível")
-            views.setTextColor(R.id.change_text, 0xFF9CA3AF.toInt())
+            views.setTextViewText(R.id.change_text, "--")
+            views.setTextColor(R.id.change_text, 0xFFD1D5DB.toInt())
+            views.setInt(R.id.change_text, "setBackgroundResource", R.drawable.change_pill_neutral)
         } else {
             val sign = if (change >= 0) "+" else ""
-            views.setTextViewText(R.id.change_text, "$sign${String.format(Locale.US, "%.2f", change)}% 24h")
-            views.setTextColor(R.id.change_text, if (change >= 0) 0xFF22C55E.toInt() else 0xFFEF4444.toInt())
+            val arrow = if (change >= 0) "▲ " else "▼ "
+            views.setTextViewText(R.id.change_text, "$arrow$sign${String.format(Locale.US, "%.2f", change)}%")
+            views.setTextColor(R.id.change_text, if (change >= 0) 0xFF4ADE80.toInt() else 0xFFF87171.toInt())
+            views.setInt(R.id.change_text, "setBackgroundResource", if (change >= 0) R.drawable.change_pill_positive else R.drawable.change_pill_negative)
         }
-        views.setTextViewText(R.id.updated_label, "BTC/USD")
-        BitcoinWidgetProvider.attachAlarmButton(applicationContext, views)
+        BitcoinWidgetProvider.attachSettingsButton(applicationContext, views)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
 
@@ -119,9 +122,10 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         if (ids.isEmpty()) return
         val views = RemoteViews(applicationContext.packageName, R.layout.widget_bitcoin)
         views.setTextViewText(R.id.price_text, "Sem conexão")
-        views.setTextViewText(R.id.change_text, "Tentaremos novamente")
-        views.setTextColor(R.id.change_text, 0xFF9CA3AF.toInt())
-        BitcoinWidgetProvider.attachAlarmButton(applicationContext, views)
+        views.setTextViewText(R.id.change_text, "--")
+        views.setTextColor(R.id.change_text, 0xFFD1D5DB.toInt())
+        views.setInt(R.id.change_text, "setBackgroundResource", R.drawable.change_pill_neutral)
+        BitcoinWidgetProvider.attachSettingsButton(applicationContext, views)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
 }
