@@ -16,6 +16,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
@@ -31,7 +33,8 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         connection.disconnect()
         val bitcoin = JSONObject(body).getJSONObject("bitcoin")
         val price = bitcoin.getDouble("usd")
-        updateWidgets(price, bitcoin.optDouble("usd_24h_change", Double.NaN))
+        val queriedAt = System.currentTimeMillis()
+        updateWidgets(price, bitcoin.optDouble("usd_24h_change", Double.NaN), queriedAt)
         checkPriceAlarm(price)
         BitcoinWidgetProvider.scheduleNext(applicationContext)
         Result.success()
@@ -40,12 +43,15 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         Result.retry()
     }
 
-    private fun updateWidgets(price: Double, change: Double) {
+    private fun updateWidgets(price: Double, change: Double, queriedAt: Long) {
         val manager = AppWidgetManager.getInstance(applicationContext)
         val ids = manager.getAppWidgetIds(ComponentName(applicationContext, BitcoinWidgetProvider::class.java))
         val views = RemoteViews(applicationContext.packageName, R.layout.widget_bitcoin)
         val currency = NumberFormat.getCurrencyInstance(Locale.US).apply { maximumFractionDigits = 2 }
         views.setTextViewText(R.id.price_text, currency.format(price))
+        val dateText = SimpleDateFormat("'Atualizado:' dd/MM/yyyy 'às' HH:mm:ss", Locale("pt", "BR"))
+            .format(Date(queriedAt))
+        views.setTextViewText(R.id.last_updated_text, dateText)
         if (change.isNaN()) {
             views.setTextViewText(R.id.change_text, "--")
             views.setTextColor(R.id.change_text, 0xFFD1D5DB.toInt())
@@ -125,6 +131,7 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
         views.setTextViewText(R.id.change_text, "--")
         views.setTextColor(R.id.change_text, 0xFFD1D5DB.toInt())
         views.setInt(R.id.change_text, "setBackgroundResource", R.drawable.change_pill_neutral)
+        views.setTextViewText(R.id.last_updated_text, "Atualizado: consulta indisponível")
         BitcoinWidgetProvider.attachSettingsButton(applicationContext, views)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
