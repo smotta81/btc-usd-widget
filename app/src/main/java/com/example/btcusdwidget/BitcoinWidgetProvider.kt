@@ -123,9 +123,6 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
             if (immediate) {
                 val now = OneTimeWorkRequestBuilder<BitcoinUpdateWorker>()
                     .setInputData(workDataOf(EXTRA_WIDGET_ID to id))
-                    .setConstraints(Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build())
                     .addTag("btc_widget_refresh")
                     .build()
                 wm.enqueueUniqueWork(immediateWorkName(id), ExistingWorkPolicy.REPLACE, now)
