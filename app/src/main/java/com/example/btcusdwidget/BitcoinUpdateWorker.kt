@@ -21,6 +21,10 @@ import java.util.Date
 import java.util.Locale
 
 class BitcoinUpdateWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
+    companion object {
+        private const val KEY_LAST_SUCCESSFUL_UPDATE = "last_successful_update"
+    }
+
     override fun doWork(): Result {
         val widgetId = inputData.getInt(BitcoinWidgetProvider.EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return Result.failure()
@@ -58,11 +62,26 @@ class BitcoinUpdateWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
                 currency = meta.optString("currency", prefs.getString(BitcoinWidgetProvider.KEY_CURRENCY, "USD") ?: "USD")
                 if (price.isNaN()) throw Exception("Preço indisponível")
             }
-            update(widgetId, price, change, name, symbol, currency, System.currentTimeMillis())
-            checkAlarm(widgetId, price, symbol, currency)
+            val updatedAt = System.currentTimeMillis()
+            update(widgetId, price, change, name, symbol, currency, updatedAt)
+            // Mark the quote as valid before processing optional alert notifications.
+            // An alarm/notification error must never replace a valid price with "Sem conexão".
+            BitcoinWidgetProvider.widgetPrefs(applicationContext, widgetId)
+                .edit().putLong(KEY_LAST_SUCCESSFUL_UPDATE, updatedAt).apply()
+            try {
+                checkAlarm(widgetId, price, symbol, currency)
+            } catch (_: Exception) {
+                // Price retrieval succeeded; ignore failures isolated to alarm processing.
+            }
             Result.success()
         } catch (e: Exception) {
-            showError(widgetId)
+            val widgetPrefs = BitcoinWidgetProvider.widgetPrefs(applicationContext, widgetId)
+            val alarmPrefs = BitcoinWidgetProvider.alarmPrefs(applicationContext, widgetId)
+            val hasPreviousQuote =
+                widgetPrefs.getLong(KEY_LAST_SUCCESSFUL_UPDATE, 0L) > 0L ||
+                !alarmPrefs.getString(AlarmSettingsActivity.KEY_LAST_PRICE, null).isNullOrBlank()
+            // Keep the last valid quote visible during a temporary API/network failure.
+            if (!hasPreviousQuote) showError(widgetId)
             Result.retry()
         }
     }
