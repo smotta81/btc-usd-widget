@@ -101,7 +101,7 @@ class AlarmSettingsActivity : Activity() {
         intervalGroup.check(currentInterval.takeIf { it in intervals } ?: 15)
 
         val dollarPrefix = TextView(this).apply {
-            text = "$"
+            text = if (selectedCurrency == "BRL") "R$" else "$"
             textSize = 19f
             setTextColor(Color.rgb(247, 147, 26))
             setTypeface(null, Typeface.BOLD)
@@ -177,9 +177,9 @@ class AlarmSettingsActivity : Activity() {
             setPadding(dp(22), dp(4), dp(22), dp(8))
             addView(sectionTitle("Intervalo de atualização", 4))
             addView(intervalGroup)
-            addView(sectionTitle("Criar alerta de preço (USD)", 18))
+            addView(sectionTitle("Criar alerta de preço ($selectedCurrency)", 18))
             addView(inputContainer)
-            addView(sectionTitle("Disparar alerta quando o Bitcoin estiver:", 12))
+            addView(sectionTitle("Disparar alerta quando $selectedSymbol estiver:", 12))
             addView(conditionGroup)
             addView(TextView(this@AlarmSettingsActivity).apply {
                 text = "O alerta será acionado quando a condição escolhida for atendida."
@@ -208,7 +208,7 @@ class AlarmSettingsActivity : Activity() {
                 val raw = input.text.toString().trim().replace(",", "")
                 val target = if (raw.isBlank()) null else raw.toDoubleOrNull()
                 if (raw.isNotBlank() && (target == null || target <= 0.0 || !target.isFinite())) {
-                    input.error = "Digite um valor válido em dólares"
+                    input.error = "Digite um valor válido em $selectedCurrency"
                     return@setOnClickListener
                 }
                 val condition = when (conditionGroup.checkedRadioButtonId) {
