@@ -45,7 +45,7 @@ class AssetPickerActivity : Activity() {
         thread {
             try {
                 val q=URLEncoder.encode(term,"UTF-8")
-                val c=(URL("https://query1.finance.yahoo.com/v1/finance/search?q=$q&quotesCount=30&newsCount=0").openConnection() as HttpURLConnection).apply {
+                val c=(URL("https://query1.finance.yahoo.com/v1/finance/search?q=$q&region=$market&quotesCount=30&newsCount=0").openConnection() as HttpURLConnection).apply {
                     connectTimeout=12000;readTimeout=12000;setRequestProperty("User-Agent","Mozilla/5.0")
                 }
                 val json=JSONObject(c.inputStream.bufferedReader().use{it.readText()});c.disconnect()
