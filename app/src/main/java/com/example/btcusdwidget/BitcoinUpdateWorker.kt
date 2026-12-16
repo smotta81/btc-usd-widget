@@ -60,14 +60,21 @@ class BitcoinUpdateWorker(context: Context, params: WorkerParameters) : Worker(c
 
     private fun checkPriceAlarm(price: Double) {
         val prefs = applicationContext.getSharedPreferences(AlarmSettingsActivity.PREFS, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(AlarmSettingsActivity.KEY_ACTIVE, false)) return
+        val previousPrice = prefs.getString(AlarmSettingsActivity.KEY_LAST_PRICE, null)?.toDoubleOrNull()
+        if (!prefs.getBoolean(AlarmSettingsActivity.KEY_ACTIVE, false)) {
+            prefs.edit().putString(AlarmSettingsActivity.KEY_LAST_PRICE, price.toString()).apply()
+            return
+        }
         val target = prefs.getString(AlarmSettingsActivity.KEY_TARGET, null)?.toDoubleOrNull() ?: return
         val condition = prefs.getString(AlarmSettingsActivity.KEY_CONDITION, AlarmSettingsActivity.EQUAL) ?: AlarmSettingsActivity.EQUAL
+        val crossedTarget = previousPrice != null &&
+            ((previousPrice <= target && price >= target) || (previousPrice >= target && price <= target))
         val hit = when (condition) {
             AlarmSettingsActivity.ABOVE -> price > target
             AlarmSettingsActivity.BELOW -> price < target
-            else -> String.format(Locale.US, "%.2f", price) == String.format(Locale.US, "%.2f", target)
+            else -> crossedTarget || String.format(Locale.US, "%.2f", price) == String.format(Locale.US, "%.2f", target)
         }
+        prefs.edit().putString(AlarmSettingsActivity.KEY_LAST_PRICE, price.toString()).apply()
         if (hit) {
             try {
                 sendAlarmNotification(price, target, condition)
