@@ -3,7 +3,6 @@ package com.example.btcusdwidget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -26,6 +25,7 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         appWidgetIds.forEach { id ->
             WorkManager.getInstance(context).cancelUniqueWork(workName(id))
+            WorkManager.getInstance(context).cancelUniqueWork(immediateWorkName(id))
             widgetPrefs(context, id).edit().clear().apply()
             alarmPrefs(context, id).edit().clear().apply()
         }
@@ -51,6 +51,7 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
         fun alarmPrefs(c: Context, id: Int) =
             c.getSharedPreferences(alarmPrefsName(id), Context.MODE_PRIVATE)
         fun workName(id: Int) = "btc_refresh_widget_$id"
+        fun immediateWorkName(id: Int) = "btc_refresh_now_widget_$id"
 
         fun attachSettingsButton(c: Context, v: RemoteViews, id: Int) {
             val intent = Intent(c, AlarmSettingsActivity::class.java)
@@ -74,31 +75,45 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
 
         fun selectedInterval(c: Context, id: Int): Long {
             val n = widgetPrefs(c, id).getInt(KEY_INTERVAL, 15)
-            return n.toLong().coerceIn(15L, 60L)
+            return if (n in listOf(15, 30, 60)) n.toLong() else 15L
         }
+
+        private fun constraints() = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
 
         fun scheduleUpdates(c: Context, id: Int, immediate: Boolean) {
             if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
-            val request = OneTimeWorkRequestBuilder<BitcoinUpdateWorker>()
-                .setInputData(workDataOf(EXTRA_WIDGET_ID to id))
-                .setInitialDelay(if (immediate) 0 else selectedInterval(c, id), TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .addTag("btc_widget_refresh")
-                .build()
-            WorkManager.getInstance(c).enqueueUniqueWork(workName(id), ExistingWorkPolicy.REPLACE, request)
-        }
+            val wm = WorkManager.getInstance(c)
+            val interval = selectedInterval(c, id)
 
-        fun scheduleNext(c: Context, id: Int) {
-            if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
-            val component = ComponentName(c, BitcoinWidgetProvider::class.java)
-            if (AppWidgetManager.getInstance(c).getAppWidgetIds(component).none { it == id }) return
-            val request = OneTimeWorkRequestBuilder<BitcoinUpdateWorker>()
+            // PeriodicWorkRequest is persisted by WorkManager and survives process death/reboot.
+            // Android enforces a 15-minute minimum and may defer execution under battery saver.
+            val periodic = PeriodicWorkRequestBuilder<BitcoinUpdateWorker>(
+                interval, TimeUnit.MINUTES
+            )
                 .setInputData(workDataOf(EXTRA_WIDGET_ID to id))
-                .setInitialDelay(selectedInterval(c, id), TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(constraints())
                 .addTag("btc_widget_refresh")
                 .build()
-            WorkManager.getInstance(c).enqueueUniqueWork(workName(id), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            wm.enqueueUniquePeriodicWork(
+                workName(id),
+                ExistingPeriodicWorkPolicy.UPDATE,
+                periodic
+            )
+
+            if (immediate) {
+                val now = OneTimeWorkRequestBuilder<BitcoinUpdateWorker>()
+                    .setInputData(workDataOf(EXTRA_WIDGET_ID to id))
+                    .setConstraints(constraints())
+                    .addTag("btc_widget_refresh")
+                    .build()
+                wm.enqueueUniqueWork(
+                    immediateWorkName(id),
+                    ExistingWorkPolicy.REPLACE,
+                    now
+                )
+            }
         }
     }
 }
