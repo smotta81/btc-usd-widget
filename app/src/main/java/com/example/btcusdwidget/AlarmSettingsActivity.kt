@@ -9,7 +9,10 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.EditText
@@ -18,6 +21,9 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 class AlarmSettingsActivity : Activity() {
     companion object {
@@ -32,6 +38,39 @@ class AlarmSettingsActivity : Activity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private val darkText = Color.rgb(38, 38, 38)
+    private val orange = Color.rgb(224, 145, 35)
+
+    private fun sectionTitle(value: String, top: Int = 12) = TextView(this).apply {
+        text = value
+        textSize = 14f
+        setTextColor(darkText)
+        setTypeface(null, Typeface.BOLD)
+        setPadding(0, dp(top), 0, dp(5))
+    }
+
+    private fun roundedBackground(color: Int, stroke: Int = Color.TRANSPARENT) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(10).toFloat()
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
+
+    private fun radio(label: String, idValue: Int, tint: Int = orange) = RadioButton(this).apply {
+        id = idValue
+        text = label
+        textSize = 13f
+        setTextColor(darkText)
+        buttonTintList = android.content.res.ColorStateList.valueOf(tint)
+        setPadding(dp(3), dp(4), dp(8), dp(4))
+        minHeight = dp(44)
+    }
+
+    private fun formatAmount(value: String): String {
+        val parsed = value.replace(",", "").toBigDecimalOrNull() ?: return value
+        val symbols = DecimalFormatSymbols(Locale.US)
+        return DecimalFormat("#,##0.##", symbols).format(parsed)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,89 +82,88 @@ class AlarmSettingsActivity : Activity() {
         showSettingsDialog()
     }
 
-    private fun roundedBackground(color: Int, stroke: Int = Color.TRANSPARENT) =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(10).toFloat()
-            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
-        }
-
     private fun showSettingsDialog() {
         val alarmPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val settingsPrefs = getSharedPreferences(BitcoinWidgetProvider.INTERVAL_PREFS, MODE_PRIVATE)
 
-        val heading = TextView(this).apply {
-            text = "Atualização da cotação"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(4), 0, dp(8))
-        }
-
         val intervalGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
         val intervals = listOf(1, 5, 15, 30)
-        val currentInterval = settingsPrefs.getInt(BitcoinWidgetProvider.KEY_INTERVAL, 15)
         intervals.forEach { minutes ->
-            val radio = RadioButton(this).apply {
-                id = minutes
-                text = "$minutes min"
-                textSize = 12f
-                setTextColor(Color.WHITE)
-                buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(247, 147, 26))
-                setPadding(dp(2), 0, dp(5), 0)
-            }
-            intervalGroup.addView(radio, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val option = radio("$minutes min", minutes)
+            intervalGroup.addView(option, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
+        val currentInterval = settingsPrefs.getInt(BitcoinWidgetProvider.KEY_INTERVAL, 15)
         intervalGroup.check(currentInterval.takeIf { it in intervals } ?: 15)
-
-        val alarmHeading = TextView(this).apply {
-            text = "Alerta de preço (USD)"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(18), 0, dp(8))
-        }
 
         val dollarPrefix = TextView(this).apply {
             text = "$"
-            textSize = 18f
+            textSize = 19f
             setTextColor(Color.rgb(247, 147, 26))
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             minWidth = dp(38)
         }
         val input = EditText(this).apply {
-            hint = "Ex.: 100000.00"
-            setHintTextColor(Color.GRAY)
+            hint = "Ex.: 50,000.00"
+            setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             textSize = 18f
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            filters = arrayOf(InputFilter.LengthFilter(18))
             setSingleLine(true)
             setPadding(dp(8), dp(10), dp(8), dp(10))
             background = null
-            setText(alarmPrefs.getString(KEY_TARGET, "") ?: "")
+            val saved = alarmPrefs.getString(KEY_TARGET, "") ?: ""
+            setText(if (saved.isBlank()) "" else formatAmount(saved))
             setSelectAllOnFocus(true)
         }
+        var formatting = false
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(editable: Editable?) {
+                if (formatting || editable == null) return
+                val raw = editable.toString()
+                val clean = raw.replace(",", "").filter { it.isDigit() || it == '.' }
+                if (clean.count { it == '.' } > 1) return
+                val formatted = if (clean.isBlank() || clean == ".") clean else {
+                    val parts = clean.split(".", limit = 2)
+                    val whole = parts[0].toLongOrNull()?.let {
+                        DecimalFormat("#,##0", DecimalFormatSymbols(Locale.US)).format(it)
+                    } ?: parts[0]
+                    whole + if (parts.size > 1) "." + parts[1].take(2) else ""
+                }
+                if (formatted != raw) {
+                    formatting = true
+                    input.setText(formatted)
+                    input.setSelection(formatted.length)
+                    formatting = false
+                }
+            }
+        })
+
         val inputContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = roundedBackground(Color.rgb(42, 42, 42), Color.rgb(82, 82, 82))
             setPadding(dp(8), 0, dp(8), 0)
-            addView(dollarPrefix, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
-            addView(input, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(dollarPrefix, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(50)))
+            addView(input, LinearLayout.LayoutParams(0, dp(50), 1f))
         }
 
         val conditionGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val equal = RadioButton(this).apply { id = 101; text = "Igual"; textSize = 12f; setTextColor(Color.WHITE) }
-        val above = RadioButton(this).apply { id = 102; text = "Acima"; textSize = 12f; setTextColor(Color.WHITE) }
-        val below = RadioButton(this).apply { id = 103; text = "Abaixo"; textSize = 12f; setTextColor(Color.WHITE) }
-        listOf(equal, above, below).forEach { conditionGroup.addView(it) }
+        val equal = radio("Igual a", 101, Color.rgb(0, 137, 123))
+        val above = radio("Maior que", 102, Color.rgb(0, 137, 123))
+        val below = radio("Menor que", 103, Color.rgb(0, 137, 123))
+        listOf(equal, above, below).forEach {
+            conditionGroup.addView(it, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
         conditionGroup.check(when (alarmPrefs.getString(KEY_CONDITION, EQUAL)) {
             ABOVE -> above.id
             BELOW -> below.id
@@ -134,12 +172,19 @@ class AlarmSettingsActivity : Activity() {
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(4))
-            addView(heading)
+            setPadding(dp(22), dp(4), dp(22), dp(8))
+            addView(sectionTitle("Intervalo de atualização", 4))
             addView(intervalGroup)
-            addView(alarmHeading)
+            addView(sectionTitle("Criar alerta de preço (USD)", 18))
             addView(inputContainer)
+            addView(sectionTitle("Disparar alerta quando o Bitcoin estiver:", 12))
             addView(conditionGroup)
+            addView(TextView(this@AlarmSettingsActivity).apply {
+                text = "O alerta será acionado quando a condição escolhida for atendida."
+                textSize = 11f
+                setTextColor(Color.DKGRAY)
+                setPadding(0, dp(5), 0, 0)
+            })
         }
 
         val dialog = AlertDialog.Builder(this)
@@ -158,7 +203,7 @@ class AlarmSettingsActivity : Activity() {
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val raw = input.text.toString().trim().replace(',', '.')
+                val raw = input.text.toString().trim().replace(",", "")
                 val target = if (raw.isBlank()) null else raw.toDoubleOrNull()
                 if (raw.isNotBlank() && (target == null || target <= 0.0 || !target.isFinite())) {
                     input.error = "Digite um valor válido em dólares"
