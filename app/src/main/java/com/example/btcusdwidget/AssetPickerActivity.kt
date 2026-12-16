@@ -63,6 +63,7 @@ class AssetPickerActivity : Activity() {
                 runOnUiThread {
                     results.removeAllViews()
                     status.text=if(items.isEmpty())"Nenhum resultado encontrado." else "Resultados: "+items.size
+                    addManualRow(term)
                     items.forEach { item ->
                         val row=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(9),dp(10),dp(9));setBackgroundColor(Color.rgb(43,43,43)) }
                         row.addView(TextView(this).apply { text=item.first+"  •  "+item.third;setTextColor(0xFFF7931A.toInt());textSize=15f })
@@ -71,8 +72,21 @@ class AssetPickerActivity : Activity() {
                         val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(6);results.addView(row,lp)
                     }
                 }
-            } catch(e:Exception) { runOnUiThread { status.text="Falha na pesquisa. Verifique a conexão e tente novamente." } }
+            } catch(e:Exception) { runOnUiThread { status.text="Falha na pesquisa; você pode usar o ticker digitado.";addManualRow(term) } }
         }
+    }
+
+    /** Se a busca do Yahoo falhar ou não achar o ativo, permite usar o ticker digitado diretamente. */
+    private fun addManualRow(term:String) {
+        var sym=term.trim().uppercase()
+        if(sym.isEmpty()) return
+        if(market=="BR" && !sym.endsWith(".SA")) sym+=".SA"
+        val row=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(9),dp(10),dp(9));setBackgroundColor(Color.rgb(43,43,43)) }
+        row.addView(TextView(this).apply { text="Usar ticker digitado: "+sym;setTextColor(0xFFF7931A.toInt());textSize=15f })
+        row.addView(TextView(this).apply { text="Sem validação da pesquisa; o preço será consultado direto.";setTextColor(Color.WHITE);textSize=12f })
+        val label=sym.removeSuffix(".SA")
+        row.setOnClickListener { choose(sym,label,if(market=="BR")"BRL" else "USD") }
+        val lp=LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(6);results.addView(row,lp)
     }
 
     private fun choose(symbol:String,name:String,currency:String) {

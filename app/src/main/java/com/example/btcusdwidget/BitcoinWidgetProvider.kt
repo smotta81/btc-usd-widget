@@ -44,6 +44,9 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
         const val KEY_CURRENCY = "selected_currency"
         const val EXTRA_WIDGET_ID = "appWidgetId"
         const val DEFAULT_SYMBOL = "BTC-USD"
+        const val API_KEYS_PREFS = "btc_widget_api_keys"
+        const val KEY_FINNHUB_KEY = "finnhub_key"
+        const val KEY_BRAPI_TOKEN = "brapi_token"
 
         fun widgetPrefsName(id: Int) = "${INTERVAL_PREFS}_$id"
         fun alarmPrefsName(id: Int) = "${AlarmSettingsActivity.PREFS}_$id"
@@ -94,15 +97,28 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
             alarm.cancel(refreshPendingIntent(c, id))
         }
 
+        /** Android 12+ exige que o usuário libere "Alarmes e lembretes" para alarmes exatos. */
+        fun canUseExactAlarms(c: Context): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return true
+            val alarm = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            return alarm.canScheduleExactAlarms()
+        }
+
         fun scheduleAlarm(c: Context, id: Int) {
             val alarm = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val triggerAt = SystemClock.elapsedRealtime() +
                 TimeUnit.MINUTES.toMillis(selectedInterval(c, id))
             val pending = refreshPendingIntent(c, id)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            // Alarme exato dispara no horário escolhido; o inexato pode atrasar muito em Doze/economia de bateria.
+            try {
+                if (canUseExactAlarms(c)) {
+                    alarm.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
+                } else {
+                    alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
+                }
+            } catch (e: SecurityException) {
+                // Permissão revogada no meio do caminho: cai para o alarme inexato.
                 alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
-            } else {
-                alarm.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
             }
         }
 
