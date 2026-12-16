@@ -57,6 +57,7 @@ class BitcoinUpdateWorker(c:Context,p:WorkerParameters):Worker(c,p) {
         val locale=if(currency=="BRL")Locale("pt","BR") else Locale.US
         val money=NumberFormat.getCurrencyInstance(locale).apply{maximumFractionDigits=2;minimumFractionDigits=2}
         v.setTextViewText(R.id.asset_name_text,name)
+        v.setTextViewText(R.id.asset_logo,if(symbol=="BTC-USD") "₿" else symbol.removeSuffix(".SA").take(1).uppercase(Locale.US))
         v.setTextViewText(R.id.asset_ticker_text,if(symbol.endsWith(".SA"))symbol.removeSuffix(".SA") else symbol)
         v.setTextViewText(R.id.price_text,money.format(price))
         v.setTextViewText(R.id.last_updated_text,SimpleDateFormat("'Atualizado:' dd/MM/yyyy 'às' HH:mm",Locale("pt","BR")).format(Date(time)))
