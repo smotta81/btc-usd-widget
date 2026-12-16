@@ -13,6 +13,7 @@ import kotlin.concurrent.thread
 
 class AssetPickerActivity : Activity() {
     private var market = "US"
+    private var widgetId: Int = android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
     private lateinit var query: EditText
     private lateinit var results: LinearLayout
     private lateinit var status: TextView
@@ -20,6 +21,8 @@ class AssetPickerActivity : Activity() {
 
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        widgetId = intent.getIntExtra(BitcoinWidgetProvider.EXTRA_WIDGET_ID, android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(14),dp(16),dp(10));setBackgroundColor(Color.rgb(24,24,24)) }
         root.addView(TextView(this).apply { text="Selecionar ativo";textSize=21f;setTextColor(Color.WHITE) })
         val group=RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL }
@@ -73,13 +76,13 @@ class AssetPickerActivity : Activity() {
     }
 
     private fun choose(symbol:String,name:String,currency:String) {
-        getSharedPreferences(BitcoinWidgetProvider.INTERVAL_PREFS,MODE_PRIVATE).edit()
+        BitcoinWidgetProvider.widgetPrefs(this, widgetId).edit()
             .putString(BitcoinWidgetProvider.KEY_SYMBOL,symbol).putString(BitcoinWidgetProvider.KEY_NAME,name)
             .putString(BitcoinWidgetProvider.KEY_CURRENCY,currency).apply()
-        getSharedPreferences(AlarmSettingsActivity.PREFS,MODE_PRIVATE).edit()
+        BitcoinWidgetProvider.alarmPrefs(this, widgetId).edit()
             .putBoolean(AlarmSettingsActivity.KEY_ACTIVE,false).putString(AlarmSettingsActivity.KEY_TARGET,"")
             .putString(AlarmSettingsActivity.KEY_LAST_PRICE,"").apply()
-        BitcoinWidgetProvider.scheduleUpdates(this,true)
+        BitcoinWidgetProvider.scheduleUpdates(this, widgetId, true)
         Toast.makeText(this,"Ativo selecionado: $symbol",Toast.LENGTH_SHORT).show();finish()
     }
 }
