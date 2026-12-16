@@ -28,7 +28,7 @@ class AssetPickerActivity : Activity() {
         group.addView(us);group.addView(br);group.check(1)
         group.setOnCheckedChangeListener { _,id->market=if(id==2)"BR" else "US";searchAssets() }
         root.addView(group)
-        query=EditText(this).apply { hint="Nome ou ticker (AAPL, PETR4...)";setTextColor(Color.WHITE);setHintTextColor(Color.LTGRAY);singleLine=true }
+        query=EditText(this).apply { hint="Nome ou ticker (AAPL, PETR4...)";setTextColor(Color.WHITE);setHintTextColor(Color.LTGRAY);setSingleLine(true) }
         root.addView(query,LinearLayout.LayoutParams(-1,dp(48)))
         root.addView(Button(this).apply { text="Pesquisar";setOnClickListener { searchAssets() } })
         status=TextView(this).apply { setTextColor(Color.LTGRAY);textSize=12f }
