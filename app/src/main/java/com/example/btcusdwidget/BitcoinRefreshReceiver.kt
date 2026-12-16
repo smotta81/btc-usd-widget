@@ -34,11 +34,6 @@ class BitcoinRefreshReceiver : BroadcastReceiver() {
 
         val request = OneTimeWorkRequestBuilder<BitcoinUpdateWorker>()
             .setInputData(workDataOf(BitcoinWidgetProvider.EXTRA_WIDGET_ID to widgetId))
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
             .addTag("btc_widget_refresh")
             .build()
 
