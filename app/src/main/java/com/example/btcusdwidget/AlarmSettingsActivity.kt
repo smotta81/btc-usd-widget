@@ -85,12 +85,14 @@ class AlarmSettingsActivity : Activity() {
     private fun showSettingsDialog() {
         val alarmPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val settingsPrefs = getSharedPreferences(BitcoinWidgetProvider.INTERVAL_PREFS, MODE_PRIVATE)
+        val selectedSymbol = settingsPrefs.getString(BitcoinWidgetProvider.KEY_SYMBOL, "BTC-USD") ?: "BTC-USD"
+        val selectedCurrency = settingsPrefs.getString(BitcoinWidgetProvider.KEY_CURRENCY, "USD") ?: "USD"
 
         val intervalGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val intervals = listOf(1, 5, 15, 30)
+        val intervals = listOf(15, 30, 60)
         intervals.forEach { minutes ->
             val option = radio("$minutes min", minutes)
             intervalGroup.addView(option, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -188,7 +190,7 @@ class AlarmSettingsActivity : Activity() {
         }
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Configurações BTC/USD")
+            .setTitle("Configurações de $selectedSymbol")
             .setView(content)
             .setPositiveButton("Salvar", null)
             .setNeutralButton("Remover alarme") { _, _ ->
@@ -218,6 +220,7 @@ class AlarmSettingsActivity : Activity() {
                     .putBoolean(KEY_ACTIVE, target != null)
                     .putString(KEY_TARGET, target?.toString() ?: "")
                     .putString(KEY_CONDITION, condition)
+                    .putString("alarm_symbol", selectedSymbol)
                     .apply()
                 settingsPrefs.edit()
                     .putInt(BitcoinWidgetProvider.KEY_INTERVAL, intervalGroup.checkedRadioButtonId.takeIf { it in intervals } ?: 15)
