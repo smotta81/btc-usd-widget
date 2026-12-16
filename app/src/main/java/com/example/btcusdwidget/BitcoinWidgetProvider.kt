@@ -26,8 +26,8 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         appWidgetIds.forEach { id ->
             WorkManager.getInstance(context).cancelUniqueWork(workName(id))
-            context.deleteSharedPreferences(widgetPrefsName(id))
-            context.deleteSharedPreferences(alarmPrefsName(id))
+            widgetPrefs(context, id).edit().clear().apply()
+            alarmPrefs(context, id).edit().clear().apply()
         }
     }
 
