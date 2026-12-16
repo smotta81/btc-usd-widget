@@ -82,6 +82,8 @@ class AssetPickerActivity : Activity() {
         BitcoinWidgetProvider.alarmPrefs(this, widgetId).edit()
             .putBoolean(AlarmSettingsActivity.KEY_ACTIVE,false).putString(AlarmSettingsActivity.KEY_TARGET,"")
             .putString(AlarmSettingsActivity.KEY_LAST_PRICE,"").apply()
+        BitcoinWidgetProvider.widgetPrefs(this, widgetId).edit().putBoolean("last_refresh_failed", false).apply()
+        QuoteRefresher.render(this, widgetId) // mostra já o novo ativo, com "Carregando..."
         BitcoinWidgetProvider.scheduleUpdates(this, widgetId, true)
         Toast.makeText(this,"Ativo selecionado: $symbol",Toast.LENGTH_SHORT).show();finish()
     }
