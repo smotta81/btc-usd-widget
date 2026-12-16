@@ -14,12 +14,8 @@ import java.util.concurrent.TimeUnit
 class BitcoinWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id ->
-            val v = RemoteViews(context.packageName, R.layout.widget_bitcoin)
-            v.setTextViewText(R.id.price_text, "Carregando...")
-            v.setTextViewText(R.id.change_text, "--")
-            attachSettingsButton(context, v, id)
-            attachAssetButton(context, v, id)
-            manager.updateAppWidget(id, v)
+            // Mostra a última cotação válida (ou "Carregando...") em vez de apagar o valor.
+            QuoteRefresher.render(context, id)
             scheduleUpdates(context, id, true)
         }
     }
@@ -110,9 +106,20 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        const val WATCHDOG_NAME = "btc_widget_watchdog"
+
+        fun ensureWatchdog(c: Context) {
+            val request = PeriodicWorkRequestBuilder<BitcoinWatchdogWorker>(15, TimeUnit.MINUTES)
+                .addTag("btc_widget_refresh")
+                .build()
+            WorkManager.getInstance(c)
+                .enqueueUniquePeriodicWork(WATCHDOG_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        }
+
         fun scheduleUpdates(c: Context, id: Int, immediate: Boolean) {
             if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
             val wm = WorkManager.getInstance(c)
+            ensureWatchdog(c)
 
             // AlarmManager acts as the recurring trigger; WorkManager performs network work safely.
             // Cancel the older periodic chain to avoid duplicate requests.
