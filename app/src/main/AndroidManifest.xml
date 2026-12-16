@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:allowBackup="true" android:label="BTC/USD Widget" android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".AssetPickerActivity" android:exported="false" android:label="Selecionar ativo" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity
             android:name=".AlarmSettingsActivity"
             android:exported="false"
