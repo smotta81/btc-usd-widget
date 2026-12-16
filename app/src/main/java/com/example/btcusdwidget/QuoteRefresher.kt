@@ -52,7 +52,7 @@ object QuoteRefresher {
 
         return try {
             val quote = if (symbol == BitcoinWidgetProvider.DEFAULT_SYMBOL) fetchBitcoin(deadline)
-            else fetchStock(app, symbol, savedCurrency, deadline)
+            else fetchYahoo(symbol, savedCurrency, deadline)
             prefs.edit()
                 .putString(KEY_CACHE_SYMBOL, symbol)
                 .putString(KEY_CACHE_PRICE, quote.price.toString())
@@ -130,30 +130,6 @@ object QuoteRefresher {
         return Quote(amount, Double.NaN, "USD")
     }
 
-    /**
-     * Ações e ETFs. Yahoo é a única fonte gratuita sem chave que cobre EUA e B3;
-     * se falhar, usa reserva: brapi (B3, token opcional) ou Finnhub (EUA, exige chave grátis).
-     */
-    private fun fetchStock(context: Context, symbol: String, fallbackCurrency: String, deadline: Long): Quote {
-        try {
-            return fetchYahoo(symbol, fallbackCurrency, deadline)
-        } catch (yahoo: Exception) {
-            val keys = context.getSharedPreferences(BitcoinWidgetProvider.API_KEYS_PREFS, Context.MODE_PRIVATE)
-            try {
-                if (symbol.endsWith(".SA")) {
-                    val token = keys.getString(BitcoinWidgetProvider.KEY_BRAPI_TOKEN, null)
-                    return fetchBrapi(symbol.removeSuffix(".SA"), token, deadline)
-                }
-                val key = keys.getString(BitcoinWidgetProvider.KEY_FINNHUB_KEY, null)
-                if (key.isNullOrBlank()) throw IOException("sem chave")
-                return fetchFinnhub(symbol, key, deadline)
-            } catch (fallback: Exception) {
-                val name = if (symbol.endsWith(".SA")) "brapi" else "Finnhub"
-                throw IOException("${yahoo.message}; $name: ${fallback.message}")
-            }
-        }
-    }
-
     private fun fetchYahoo(symbol: String, fallbackCurrency: String, deadline: Long): Quote {
         var error: Exception? = null
         for (host in listOf("query1", "query2")) {
@@ -174,29 +150,6 @@ object QuoteRefresher {
             }
         }
         throw IOException("Yahoo ${error?.message ?: "falhou"}")
-    }
-
-    /** B3 via brapi.dev (plano grátis: ~30 min de atraso, cota mensal baixa; usado só como reserva). */
-    private fun fetchBrapi(ticker: String, token: String?, deadline: Long): Quote {
-        val item = JSONObject(httpGet("https://brapi.dev/api/quote/${enc(ticker)}", deadline, 6_000L, token))
-            .getJSONArray("results").getJSONObject(0)
-        val price = item.optDouble("regularMarketPrice", Double.NaN)
-        if (price.isNaN() || price <= 0.0) throw IOException("sem preço")
-        return Quote(
-            price,
-            item.optDouble("regularMarketChangePercent", Double.NaN),
-            item.optString("currency", "BRL").ifBlank { "BRL" }
-        )
-    }
-
-    /** EUA (ações e ETFs) via Finnhub: chave grátis, 60 chamadas/min. */
-    private fun fetchFinnhub(symbol: String, key: String, deadline: Long): Quote {
-        val json = JSONObject(httpGet(
-            "https://finnhub.io/api/v1/quote?symbol=${enc(symbol)}&token=${enc(key.trim())}", deadline, 6_000L
-        ))
-        val price = json.optDouble("c", 0.0)
-        if (price <= 0.0) throw IOException("sem preço")
-        return Quote(price, json.optDouble("dp", Double.NaN), "USD")
     }
 
     // ---------------------------------------------------------------- widget

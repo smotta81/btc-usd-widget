@@ -44,9 +44,6 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
         const val KEY_CURRENCY = "selected_currency"
         const val EXTRA_WIDGET_ID = "appWidgetId"
         const val DEFAULT_SYMBOL = "BTC-USD"
-        const val API_KEYS_PREFS = "btc_widget_api_keys"
-        const val KEY_FINNHUB_KEY = "finnhub_key"
-        const val KEY_BRAPI_TOKEN = "brapi_token"
 
         fun widgetPrefsName(id: Int) = "${INTERVAL_PREFS}_$id"
         fun alarmPrefsName(id: Int) = "${AlarmSettingsActivity.PREFS}_$id"

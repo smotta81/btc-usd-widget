@@ -193,27 +193,6 @@ class AlarmSettingsActivity : Activity() {
             else -> equal.id
         })
 
-        val keyPrefs = getSharedPreferences(BitcoinWidgetProvider.API_KEYS_PREFS, MODE_PRIVATE)
-        fun keyField(hintText: String, saved: String) = EditText(this).apply {
-            hint = hintText
-            setHintTextColor(Color.LTGRAY)
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setSingleLine(true)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = roundedBackground(Color.rgb(42, 42, 42), Color.rgb(82, 82, 82))
-            setText(saved)
-        }
-        val finnhubInput = keyField("Chave Finnhub (ações/ETFs EUA)", keyPrefs.getString(BitcoinWidgetProvider.KEY_FINNHUB_KEY, "") ?: "")
-        val brapiInput = keyField("Token brapi (B3)", keyPrefs.getString(BitcoinWidgetProvider.KEY_BRAPI_TOKEN, "") ?: "")
-        fun saveKeys() {
-            keyPrefs.edit()
-                .putString(BitcoinWidgetProvider.KEY_FINNHUB_KEY, finnhubInput.text.toString().trim())
-                .putString(BitcoinWidgetProvider.KEY_BRAPI_TOKEN, brapiInput.text.toString().trim())
-                .apply()
-        }
-
         val needsExactPermission = !BitcoinWidgetProvider.canUseExactAlarms(this)
         val needsBatteryExemption = Build.VERSION.SDK_INT >= 23 &&
             !(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
@@ -245,15 +224,6 @@ class AlarmSettingsActivity : Activity() {
                 setTextColor(Color.DKGRAY)
                 setPadding(0, dp(5), 0, 0)
             })
-            addView(sectionTitle("Fontes de reserva (opcional)", 18))
-            addView(TextView(this@AlarmSettingsActivity).apply {
-                text = "Usadas só se o Yahoo Finance falhar. Chave grátis em finnhub.io e brapi.dev."
-                textSize = 11f
-                setTextColor(Color.DKGRAY)
-                setPadding(0, 0, 0, dp(6))
-            })
-            addView(finnhubInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(brapiInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         }
 
         val dialog = AlertDialog.Builder(this)
@@ -261,7 +231,6 @@ class AlarmSettingsActivity : Activity() {
             .setView(ScrollView(this).apply { addView(content) })
             .setPositiveButton("Salvar", null)
             .setNeutralButton("Remover alarme") { _, _ ->
-                saveKeys()
                 alarmPrefs.edit().putBoolean(KEY_ACTIVE, false).apply()
                 settingsPrefs.edit().putInt(BitcoinWidgetProvider.KEY_INTERVAL, intervalGroup.checkedRadioButtonId.takeIf { it in intervals } ?: 15).apply()
                 BitcoinWidgetProvider.scheduleUpdates(this, widgetId, immediate = true)
@@ -279,7 +248,6 @@ class AlarmSettingsActivity : Activity() {
                     input.error = "Digite um valor válido em $selectedCurrency"
                     return@setOnClickListener
                 }
-                saveKeys()
                 val condition = when (conditionGroup.checkedRadioButtonId) {
                     above.id -> ABOVE
                     below.id -> BELOW
