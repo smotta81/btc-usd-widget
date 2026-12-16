@@ -83,8 +83,10 @@ class AlarmSettingsActivity : Activity() {
     }
 
     private fun showSettingsDialog() {
-        val alarmPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val settingsPrefs = getSharedPreferences(BitcoinWidgetProvider.INTERVAL_PREFS, MODE_PRIVATE)
+        val widgetId = intent.getIntExtra(BitcoinWidgetProvider.EXTRA_WIDGET_ID, android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
+        val alarmPrefs = BitcoinWidgetProvider.alarmPrefs(this, widgetId)
+        val settingsPrefs = BitcoinWidgetProvider.widgetPrefs(this, widgetId)
         val selectedSymbol = settingsPrefs.getString(BitcoinWidgetProvider.KEY_SYMBOL, "BTC-USD") ?: "BTC-USD"
         val selectedCurrency = settingsPrefs.getString(BitcoinWidgetProvider.KEY_CURRENCY, "USD") ?: "USD"
 
@@ -196,7 +198,7 @@ class AlarmSettingsActivity : Activity() {
             .setNeutralButton("Remover alarme") { _, _ ->
                 alarmPrefs.edit().putBoolean(KEY_ACTIVE, false).apply()
                 settingsPrefs.edit().putInt(BitcoinWidgetProvider.KEY_INTERVAL, intervalGroup.checkedRadioButtonId.takeIf { it in intervals } ?: 15).apply()
-                BitcoinWidgetProvider.scheduleUpdates(this, immediate = true)
+                BitcoinWidgetProvider.scheduleUpdates(this, widgetId, immediate = true)
                 Toast.makeText(this, "Alarme removido e configurações salvas", Toast.LENGTH_SHORT).show()
                 finish()
             }
@@ -225,7 +227,7 @@ class AlarmSettingsActivity : Activity() {
                 settingsPrefs.edit()
                     .putInt(BitcoinWidgetProvider.KEY_INTERVAL, intervalGroup.checkedRadioButtonId.takeIf { it in intervals } ?: 15)
                     .apply()
-                BitcoinWidgetProvider.scheduleUpdates(this, immediate = true)
+                BitcoinWidgetProvider.scheduleUpdates(this, widgetId, immediate = true)
                 Toast.makeText(this, if (target == null) "Atualização salva; alarme desativado" else "Configurações e alarme salvos", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
                 finish()
