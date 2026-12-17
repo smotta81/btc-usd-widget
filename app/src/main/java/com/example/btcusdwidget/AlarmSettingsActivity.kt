@@ -113,9 +113,13 @@ class AlarmSettingsActivity : Activity() {
             orientation = RadioGroup.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val intervals = listOf(15, 30, 60)
+        val intervals = listOf(5, 15, 30, 60)
         intervals.forEach { minutes ->
-            val option = radio("$minutes min", minutes)
+            // Com 4 opções lado a lado, texto e espaçamento um pouco menores para caber sem quebrar linha.
+            val option = radio("$minutes min", minutes).apply {
+                textSize = 12f
+                setPadding(dp(1), dp(4), dp(2), dp(4))
+            }
             intervalGroup.addView(option, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         val currentInterval = settingsPrefs.getInt(BitcoinWidgetProvider.KEY_INTERVAL, 15)

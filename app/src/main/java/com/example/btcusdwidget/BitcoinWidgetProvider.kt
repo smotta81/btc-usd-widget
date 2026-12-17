@@ -77,7 +77,7 @@ class BitcoinWidgetProvider : AppWidgetProvider() {
 
         fun selectedInterval(c: Context, id: Int): Long {
             val n = widgetPrefs(c, id).getInt(KEY_INTERVAL, 15)
-            return if (n in listOf(15, 30, 60)) n.toLong() else 15L
+            return if (n in listOf(5, 15, 30, 60)) n.toLong() else 15L
         }
 
         private fun refreshPendingIntent(c: Context, id: Int): PendingIntent {
