@@ -260,9 +260,12 @@ object QuoteRefresher {
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("Alerta de preço: $symbol")
                 .setContentText("$symbol $verb ${format.format(target)}; agora ${format.format(price)}")
-                .setAutoCancel(true).setContentIntent(pending).build()
+                .setAutoCancel(true).setContentIntent(pending)
+                .setOnlyAlertOnce(false) // avisa de novo a cada consulta
+                .build()
+            // Mesmo ID: a notificação é atualizada/reemitida a cada consulta e o
+            // alerta continua ativo até o usuário desativar ou mudar o valor.
             manager.notify(4104000 + widgetId, notification)
-            prefs.edit().putBoolean(AlarmSettingsActivity.KEY_ACTIVE, false).apply()
         } catch (_: SecurityException) { }
     }
 }
