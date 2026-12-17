@@ -38,7 +38,7 @@ class AlarmSettingsActivity : Activity() {
         const val KEY_TARGET = "target"
         const val KEY_LAST_PRICE = "last_price"
         const val KEY_CONDITION = "condition"
-        const val EQUAL = "equal"
+        const val OFF = "off"
         const val ABOVE = "above"
         const val BELOW = "below"
     }
@@ -181,17 +181,29 @@ class AlarmSettingsActivity : Activity() {
             orientation = RadioGroup.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val equal = radio("Igual a", 101, Color.rgb(0, 137, 123))
+        val off = radio("Desativado", 101, Color.rgb(0, 137, 123))
         val above = radio("Maior que", 102, Color.rgb(0, 137, 123))
         val below = radio("Menor que", 103, Color.rgb(0, 137, 123))
-        listOf(equal, above, below).forEach {
+        listOf(off, above, below).forEach {
             conditionGroup.addView(it, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        conditionGroup.check(when (alarmPrefs.getString(KEY_CONDITION, EQUAL)) {
+
+        // Com "Desativado" selecionado, a caixa do valor fica bloqueada.
+        fun updateInputState() {
+            val enabled = conditionGroup.checkedRadioButtonId != off.id
+            input.isEnabled = enabled
+            input.isFocusable = enabled
+            input.isFocusableInTouchMode = enabled
+            if (!enabled) input.error = null
+            inputContainer.alpha = if (enabled) 1f else 0.4f
+        }
+        conditionGroup.setOnCheckedChangeListener { _, _ -> updateInputState() }
+        conditionGroup.check(when (alarmPrefs.getString(KEY_CONDITION, OFF)) {
             ABOVE -> above.id
             BELOW -> below.id
-            else -> equal.id
+            else -> off.id
         })
+        updateInputState()
 
         val needsExactPermission = !BitcoinWidgetProvider.canUseExactAlarms(this)
         val needsBatteryExemption = Build.VERSION.SDK_INT >= 23 &&
@@ -230,31 +242,27 @@ class AlarmSettingsActivity : Activity() {
             .setTitle("Configurações de $selectedSymbol")
             .setView(ScrollView(this).apply { addView(content) })
             .setPositiveButton("Salvar", null)
-            .setNeutralButton("Remover alarme") { _, _ ->
-                alarmPrefs.edit().putBoolean(KEY_ACTIVE, false).apply()
-                settingsPrefs.edit().putInt(BitcoinWidgetProvider.KEY_INTERVAL, intervalGroup.checkedRadioButtonId.takeIf { it in intervals } ?: 15).apply()
-                BitcoinWidgetProvider.scheduleUpdates(this, widgetId, immediate = true)
-                Toast.makeText(this, "Alarme removido e configurações salvas", Toast.LENGTH_SHORT).show()
-                finish()
-            }
             .setNegativeButton("Cancelar") { _, _ -> finish() }
             .create()
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val raw = input.text.toString().trim().replace(",", "")
-                val target = if (raw.isBlank()) null else raw.toDoubleOrNull()
-                if (raw.isNotBlank() && (target == null || target <= 0.0 || !target.isFinite())) {
-                    input.error = "Digite um valor válido em $selectedCurrency"
-                    return@setOnClickListener
-                }
                 val condition = when (conditionGroup.checkedRadioButtonId) {
                     above.id -> ABOVE
                     below.id -> BELOW
-                    else -> EQUAL
+                    else -> OFF
                 }
+                val alarmEnabled = condition != OFF
+                val raw = input.text.toString().trim().replace(",", "")
+                val parsed = if (raw.isBlank()) null else raw.toDoubleOrNull()
+                if (alarmEnabled && (parsed == null || parsed <= 0.0 || !parsed.isFinite())) {
+                    input.error = "Digite um valor válido em $selectedCurrency"
+                    return@setOnClickListener
+                }
+                // Desativado: o valor digitado é ignorado e o alarme fica inativo.
+                val target = if (alarmEnabled) parsed else null
                 alarmPrefs.edit()
-                    .putBoolean(KEY_ACTIVE, target != null)
+                    .putBoolean(KEY_ACTIVE, alarmEnabled)
                     .putString(KEY_TARGET, target?.toString() ?: "")
                     .putString(KEY_CONDITION, condition)
                     .putString("alarm_symbol", selectedSymbol)
@@ -263,7 +271,7 @@ class AlarmSettingsActivity : Activity() {
                     .putInt(BitcoinWidgetProvider.KEY_INTERVAL, intervalGroup.checkedRadioButtonId.takeIf { it in intervals } ?: 15)
                     .apply()
                 BitcoinWidgetProvider.scheduleUpdates(this, widgetId, immediate = true)
-                Toast.makeText(this, if (target == null) "Atualização salva; alarme desativado" else "Configurações e alarme salvos", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, if (!alarmEnabled) "Atualização salva; alarme desativado" else "Configurações e alarme salvos", Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
                 finish()
             }

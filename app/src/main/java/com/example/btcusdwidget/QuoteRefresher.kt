@@ -229,19 +229,17 @@ object QuoteRefresher {
     private fun checkAlarm(context: Context, widgetId: Int, price: Double, symbol: String, currency: String) {
         val prefs = BitcoinWidgetProvider.alarmPrefs(context, widgetId)
         if (prefs.getString("alarm_symbol", symbol) != symbol) return
-        val previous = prefs.getString(AlarmSettingsActivity.KEY_LAST_PRICE, null)?.toDoubleOrNull()
         if (!prefs.getBoolean(AlarmSettingsActivity.KEY_ACTIVE, false)) {
             prefs.edit().putString(AlarmSettingsActivity.KEY_LAST_PRICE, price.toString()).apply()
             return
         }
         val target = prefs.getString(AlarmSettingsActivity.KEY_TARGET, null)?.toDoubleOrNull() ?: return
-        val condition = prefs.getString(AlarmSettingsActivity.KEY_CONDITION, AlarmSettingsActivity.EQUAL)
-            ?: AlarmSettingsActivity.EQUAL
-        val crossed = previous != null && ((previous <= target && price >= target) || (previous >= target && price <= target))
+        val condition = prefs.getString(AlarmSettingsActivity.KEY_CONDITION, AlarmSettingsActivity.OFF)
+            ?: AlarmSettingsActivity.OFF
         val hit = when (condition) {
             AlarmSettingsActivity.ABOVE -> price > target
             AlarmSettingsActivity.BELOW -> price < target
-            else -> crossed || "%.2f".format(Locale.US, price) == "%.2f".format(Locale.US, target)
+            else -> false // Desativado (ou condição antiga "igual a")
         }
         prefs.edit().putString(AlarmSettingsActivity.KEY_LAST_PRICE, price.toString()).apply()
         if (!hit) return
@@ -257,11 +255,7 @@ object QuoteRefresher {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val format = NumberFormat.getCurrencyInstance(if (currency == "BRL") Locale("pt", "BR") else Locale.US)
-            val verb = when (condition) {
-                AlarmSettingsActivity.ABOVE -> "superou"
-                AlarmSettingsActivity.BELOW -> "caiu abaixo de"
-                else -> "atingiu"
-            }
+            val verb = if (condition == AlarmSettingsActivity.ABOVE) "superou" else "caiu abaixo de"
             val notification = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("Alerta de preço: $symbol")
